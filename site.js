@@ -34,7 +34,7 @@ function apply() {
   // On days with their own services, don't quote the ordinary weekly times
   const special = ["ashwednesday", "palmsunday", "holyweek", "maundythursday", "goodfriday", "holysaturday"].includes(s.key) || (s.key === "easter" && s.info.day === 1) || (s.key === "christmas" && s.info.day === 1);
   const n = Y.nextService(now);
-  set("[data-next]", special ? "Service times are different this week. You'll find them in the bulletin." : `Next service: ${n.when}, ${n.time}, ${n.name}. Soldier Road at Highbury Park.`);
+  set("[data-next]", special ? "Service times are different this week. You'll find them in the bulletin." : `Next service: ${n.when}, ${n.time}, ${n.name}. Holy Cross Way, Soldier Road at Highbury Park.`);
   count(s); ribbon(now.date, s);
   hero(s.key);
   const has = !paused && Effects.start(s.effect); if (!has) Effects.stop();
