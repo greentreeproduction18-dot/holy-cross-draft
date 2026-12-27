@@ -15,16 +15,6 @@ if (params.has("preview")) sessionStorage.preview = "1";
 if (params.get("day")) sessionStorage.day = params.get("day");
 const previewing = sessionStorage.preview === "1";
 
-const SYMBOL = {
-  candle: '<path d="M14 24h12v32H14z"/><path d="M20 20c-6-5-1-10 0-15 1 5 6 10 0 15z"/>',
-  star: '<path d="M20 4v52M4 28h32M9 17l22 22M31 17L9 39"/>',
-  cross: '<path d="M20 5v50M8 20h24M16 5h8M16 55h8M8 16v8M32 16v8"/>',
-  palm: '<path d="M20 57C22 40 20 20 20 5M20 46C12 42 7 36 5 28M20 46c8-4 13-10 15-18M20 34C13 30 9 25 8 17M20 34c7-4 11-9 12-17M20 22c-4-3-7-7-7-12M20 22c4-3 7-7 7-12"/>',
-  flame: '<path d="M20 5c3 12 14 18 14 32a14 14 0 0 1-28 0C6 27 16 20 20 5zM20 32c1 6 6 8 6 13a6 6 0 0 1-12 0c0-5 5-7 6-13z"/>',
-  sun: '<circle cx="20" cy="30" r="8"/><path d="M20 6v10M20 44v10M3 30h6M31 30h6M8 14l5 7M32 14l-5 7M8 46l5-7M32 46l-5-7"/>',
-  leaf: '<path d="M20 57V22M20 40C8 38 5 30 5 22c9 0 15 6 15 18zM20 32c12-2 15-10 15-18-9 0-15 6-15 18z"/>',
-};
-const icon = (n) => `<svg viewBox="0 0 40 60" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SYMBOL[n]}</svg>`;
 const fmt = (x, o = { month: "long", day: "numeric" }) => x.toLocaleDateString("en-US", { ...o, timeZone: "UTC" });
 
 /* ---- The season ---- */
@@ -35,8 +25,7 @@ function apply() {
   const s = Y.seasonFor(now.date), root = document.documentElement;
   root.dataset.season = s.key; root.dataset.quiet = s.quiet;
   root.style.setProperty("--season", s.hex);
-  root.style.setProperty("--thread", s.colour === "white" ? "#b8892f" : "#e2bd6b");
-  $$(".stole i").forEach((i) => (i.innerHTML = icon(s.symbol)));
+  root.style.setProperty("--season-ink", s.colour === "white" ? "#221314" : "#fff");
   const set = (sel, t) => $$(sel).forEach((e) => (e.textContent = t));
   set("[data-day]", s.day);
   const h1 = $("[data-h1]"); if (h1) h1.textContent = s.h1 || h1.dataset.h1;
@@ -47,6 +36,7 @@ function apply() {
   const n = Y.nextService(now);
   set("[data-next]", special ? "Service times are different this week. You'll find them in the bulletin." : `Next service: ${n.when}, ${n.time}, ${n.name}. Soldier Road at Highbury Park.`);
   count(s); ribbon(now.date, s);
+  hero(s.key);
   const has = !paused && Effects.start(s.effect); if (!has) Effects.stop();
   const b = $(".pause"); b.hidden = still || s.effect === "none"; b.textContent = paused ? "Play effects" : "Pause effects";
   $$(".preview button").forEach((e) => e.setAttribute("aria-pressed", String(e.dataset.d === (sessionStorage.day || ""))));
@@ -54,10 +44,9 @@ function apply() {
 
 function count(s) {
   const el = $("[data-count]"); if (!el) return;
-  const dots = (done, of, words) => `<div class="count ${of < 13 ? "few" : ""}" role="img" aria-label="${words}">${Array.from({ length: of }, (_, i) => `<b class="${i < done ? "done" : ""}"></b>`).join("")}</div>`;
+  const dots = (done, of, words) => `<div class="count" role="img" aria-label="${words}">${Array.from({ length: of }, (_, i) => `<b class="${i < done ? "done" : ""}"></b>`).join("")}</div>`;
   if (s.key === "advent") {
-    const c = ["#5b3596", "#5b3596", "#d0698f", "#5b3596"];
-    el.innerHTML = `<div class="wreath">${["Hope", "Peace", "Joy", "Love"].map((w, i) => `<span><svg viewBox="0 0 40 76" aria-hidden="true"><path d="M12 28h16v48H12z" fill="${c[i]}"/>${i < s.info.week ? '<path d="M20 24c-8-6-2-13 0-22 2 9 8 16 0 22z" fill="#eda52f"/>' : '<path d="M20 28v-6" stroke="#221314" stroke-width="2"/>'}</svg>${w}</span>`).join("")}</div>`;
+    el.innerHTML = `<p class="weeks">${["Hope", "Peace", "Joy", "Love"].map((w, i) => `<span class="${i < s.info.week ? "lit" : ""}${i === 2 ? " rose" : ""}">${w}</span>`).join("")}</p>`;
   } else if (s.key === "christmas") el.innerHTML = dots(s.info.day, 12, `Day ${s.info.day} of 12`);
   else if (s.key === "lent") el.innerHTML = dots(s.info.day, 40, `Day ${s.info.day} of 40`);
   else if (s.key === "easter") el.innerHTML = dots(s.info.day, 50, `Day ${s.info.day} of 50`);
@@ -95,21 +84,30 @@ function ribbon(date, s) {
 }
 
 /* ---- Hero: photos until the montage arrives ---- */
-function hero() {
+// Days that open with their own pictures. Add a season's key from calendar.js and a list of photo names.
+const DAY_PHOTOS = {
+  palmsunday: ["palm-4351", "palm-4284", "palm-4336", "palm-4369", "palm-4372"],
+  holyweek: ["palm-4515"], maundythursday: ["palm-4515"], goodfriday: ["palm-4515"], holysaturday: ["palm-4515"],
+  holycross: ["red-62614dab", "red-0562f3be", "red-1be14e6b", "red-53e0599a"],
+};
+let usual, turning;
+function hero(key) {
   const box = $(".slides"); if (!box) return;
   if (SITE.heroVideo) {
-    box.innerHTML = `<video src="${SITE.heroVideo}" muted loop playsinline ${still ? "" : "autoplay"} poster="img/palm-4320.webp"></video>`; return;
+    if (!$("video", box)) box.innerHTML = `<video src="${SITE.heroVideo}" muted loop playsinline ${still ? "" : "autoplay"} poster="img/palm-4320.webp"></video>`;
+    return;
   }
-  const im = $$("img", box); let i = 0;
-  if (still) return;
-  setInterval(() => {
-    if (document.hidden || document.documentElement.dataset.quiet === "2") return;
-    im[i].classList.remove("on"); i = (i + 1) % im.length;
-    if (im[i].dataset.src) { im[i].src = im[i].dataset.src; delete im[i].dataset.src; }
-    im[i].classList.add("on");
-    const nx = im[(i + 1) % im.length]; if (nx.dataset.src) { nx.src = nx.dataset.src; delete nx.dataset.src; }
+  usual = usual || $$("img", box).map((e) => (e.dataset.src || e.getAttribute("src")).replace(/^img\/|\.webp$/g, ""));
+  const list = DAY_PHOTOS[key] || usual; if (box.dataset.list === list.join()) return;
+  box.dataset.list = list.join(); clearInterval(turning);
+  if ($("img", box).getAttribute("src") !== `img/${list[0]}.webp` || $$("img", box).length !== list.length) box.innerHTML = list.map((n, i) => (i ? `<img data-src="img/${n}.webp" alt="">` : `<img class="on" src="img/${n}.webp" alt="">`)).join("");
+  const im = $$("img", box), load = (e) => { if (e.dataset.src) { e.src = e.dataset.src; delete e.dataset.src; } }; let i = 0;
+  if (still || im.length < 2) return;
+  load(im[1]);
+  turning = setInterval(() => {
+    if (document.hidden) return;
+    im[i].classList.remove("on"); i = (i + 1) % im.length; load(im[i]); im[i].classList.add("on"); load(im[(i + 1) % im.length]);
   }, 4200);
-  if (im[1].dataset.src) { im[1].src = im[1].dataset.src; delete im[1].dataset.src; }
 }
 
 /* ---- Scrolling photographs ---- */
@@ -180,7 +178,7 @@ if (previewing) {
   document.body.append(bar);
 }
 
-apply(); hero(); shots(); gallery(); bulletin();
+apply(); shots(); gallery(); bulletin();
 addEventListener("resize", () => ribbon.place && ribbon.place());
 // Roll over at midnight if the page is left open
 let day = +Y.nassauNow().date; setInterval(() => { const t = +Y.nassauNow().date; if (t !== day) { day = t; apply(); } }, 60000);

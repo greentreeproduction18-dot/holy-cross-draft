@@ -1,92 +1,110 @@
 /* The seasonal effects. One canvas over the page, never blocks clicks, paused when the tab is hidden.
-   Off for anyone whose device asks for less motion, and there's a "Pause" button in the corner. */
+   Off for anyone whose device asks for less motion, and there's a "Pause" button in the corner.
+   Everything has depth: most pieces are small and far away, a few are close, bigger and out of focus,
+   the way a camera would see them. Shapes are drawn once, slightly different each time, then reused. */
 (function () {
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
-  const GOLD = ["#b8892f", "#c99a3c", "#d9b25c"], RED = ["#d0080b", "#e2393b"];
 
-  // dir: 1 falls, -1 rises. per: how many for a laptop-sized screen.
+  // dir: 1 falls, -1 rises. per: how many on a laptop-sized screen. size: far to near.
   const KINDS = {
-    snow: { dir: 1, per: 36, v: [16, 34], size: [6, 14], sway: 20, spin: 0.3, colours: [...GOLD, ...GOLD, ...RED], draw: flake, extra: { per: 36, size: [1.2, 2.6], draw: dot, colours: GOLD } },
-    candlelight: { dir: -1, per: 26, v: [8, 18], size: [2, 4.5], sway: 12, spin: 0, colours: ["#e8a93c", "#f0c265", "#d98a26"], draw: glow },
-    ash: { dir: 1, per: 70, v: [10, 24], size: [1.5, 4], sway: 16, spin: 0.5, colours: ["#5d5659", "#7b7376", "#3b3537"], draw: ash },
-    ashlight: { dir: 1, per: 16, v: [8, 16], size: [1.2, 3], sway: 14, spin: 0.4, colours: ["#5d5659", "#7b7376"], draw: ash },
-    palms: { dir: 1, per: 10, v: [22, 42], size: [34, 64], sway: 34, spin: 0.35, colours: ["#2f7a3d", "#4c9546", "#1f5f35"], draw: palm },
-    light: { dir: -1, per: 54, v: [14, 34], size: [2, 5.5], sway: 10, spin: 0, colours: ["#e9b93f", "#f3d070", "#d79c22"], draw: glow },
-    flames: { dir: -1, per: 24, v: [30, 62], size: [9, 18], sway: 18, spin: 0, colours: ["#ee5a1c", "#f07d1f", "#e8431a"], draw: flame },
-    junkanoo: { dir: 1, per: 60, v: [30, 58], size: [8, 16], sway: 30, spin: 1.6, colours: ["#00778b", "#0aa3b8", "#ffc72c", "#111111"], draw: crepe },
-    festival: { dir: 1, per: 52, v: [28, 54], size: [8, 15], sway: 28, spin: 1.5, colours: ["#d0080b", "#e2393b", "#c99a3c", "#ffffff"], draw: crepe },
-    grain: { dir: 1, per: 44, v: [20, 40], size: [4, 7], sway: 16, spin: 0.7, colours: ["#c8922b", "#ddb04a", "#a8741f"], draw: grain },
+    snow: { dir: 1, per: 62, v: [14, 58], size: [3, 17], sway: 22, spin: 0.25, colours: ["#b8892f", "#c99a3c", "#d6b063", "#c99a3c", "#cf3a3c"], draw: flake },
+    candlelight: { dir: -1, per: 20, v: [6, 18], size: [3, 16], sway: 12, colours: ["#eaa63a", "#f2c06a"], draw: light, pulse: 1 },
+    ash: { dir: 1, per: 90, v: [9, 34], size: [1, 5], sway: 24, spin: 0.7, colours: ["#4f484a", "#726a6c", "#8f8788"], draw: ash },
+    ashlight: { dir: 1, per: 18, v: [7, 20], size: [1, 3.5], sway: 18, spin: 0.5, colours: ["#5d5659", "#8f8788"], draw: ash },
+    light: { dir: -1, per: 34, v: [8, 30], size: [2, 18], sway: 12, colours: ["#efbf45", "#f6d885", "#e2a52c"], draw: light, pulse: 1 },
+    embers: { dir: -1, per: 70, v: [50, 170], size: [0.8, 3.2], sway: 70, colours: ["#ff7a1a", "#ffa63d", "#f2541b"], ember: 1 },
+    junkanoo: { dir: 1, per: 60, v: [40, 100], size: [5, 15], sway: 46, spin: 1.3, tumble: 1, colours: ["#00778b", "#1597a8", "#f2bd2c", "#161616"], draw: paper },
   };
 
-  function dot(c, p) { c.beginPath(); c.arc(0, 0, p.size, 0, 6.3); c.fill(); }
-  function glow(c, p, t) {
-    c.globalAlpha = p.alpha * (0.6 + 0.4 * Math.sin(t * 1.8 + p.phase * 3));
-    const g = c.createRadialGradient(0, 0, 0, 0, 0, p.size * 3.4);
-    g.addColorStop(0, p.colour); g.addColorStop(0.28, p.colour + "aa"); g.addColorStop(1, p.colour + "00");
-    c.fillStyle = g; c.beginPath(); c.arc(0, 0, p.size * 3.4, 0, 6.3); c.fill();
+  function light(c, s, col) {
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, s);
+    g.addColorStop(0, col + "e6"); g.addColorStop(0.18, col + "99"); g.addColorStop(0.5, col + "2e"); g.addColorStop(1, col + "00");
+    c.fillStyle = g; c.fillRect(-s, -s, s * 2, s * 2);
   }
-  function flake(c, p) {
-    const s = p.size; c.lineWidth = Math.max(1, s / 9); c.lineCap = "round"; c.beginPath();
+  // Ice crystals: every one gets its own branching, six arms alike
+  function flake(c, s, col) {
+    c.strokeStyle = c.fillStyle = col; c.lineCap = "round";
+    if (s < 5) { c.beginPath(); c.arc(0, 0, s * 0.42, 0, 6.3); c.fill(); return; }
+    const n = 3 + Math.floor(rand(0, 3)), br = Array.from({ length: n }, (_, i) => [0.24 + (i / n) * 0.66 + rand(-0.03, 0.03), rand(0.12, 0.34) * (1.1 - i / n / 1.6)]), hub = rand(0.1, 0.2);
     for (let a = 0; a < 6; a++) {
-      c.save(); c.rotate((a * Math.PI) / 3); c.moveTo(0, 0); c.lineTo(0, -s);
-      [[0.45, 0.32], [0.72, 0.22]].forEach(([at, l]) => { c.moveTo(s * l, -s * (at + l * 0.8)); c.lineTo(0, -s * at); c.lineTo(-s * l, -s * (at + l * 0.8)); });
-      c.restore();
-    }
-    c.stroke();
-  }
-  function ash(c, p) { const s = p.size; c.beginPath(); c.moveTo(-s, -s * 0.3); c.lineTo(s * 0.2, -s * 0.8); c.lineTo(s, s * 0.1); c.lineTo(-s * 0.1, s * 0.7); c.fill(); }
-  function palm(c, p) {
-    const s = p.size; c.lineCap = "round"; c.lineWidth = 1.6;
-    c.beginPath(); c.moveTo(0, s * 0.55); c.quadraticCurveTo(s * 0.1, 0, 0, -s * 0.5); c.stroke();
-    for (let i = 0; i < 9; i++) {
-      const y = s * (0.32 - i * 0.09), l = s * (0.42 - Math.abs(i - 3) * 0.035);
-      [-1, 1].forEach((k) => { c.beginPath(); c.moveTo(s * 0.03, y); c.quadraticCurveTo(k * l * 0.6, y - s * 0.16, k * l, y - s * 0.12); c.quadraticCurveTo(k * l * 0.55, y - s * 0.08, s * 0.03, y + s * 0.035); c.fill(); });
+      c.save(); c.rotate((a * Math.PI) / 3);
+      c.lineWidth = Math.max(0.7, s * 0.055); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -s); c.stroke();
+      c.lineWidth = Math.max(0.5, s * 0.038); c.beginPath();
+      br.forEach(([at, l]) => [-1, 1].forEach((k) => { c.moveTo(0, -s * at); c.lineTo(k * s * l * 0.87, -s * (at + l * 0.5)); }));
+      c.moveTo(0, -s * hub); c.lineTo(s * hub * 0.87, -s * hub * 0.5); c.stroke(); c.restore();
     }
   }
-  // A tongue of fire: glow, red-orange body, yellow heart, tip that flickers
-  function flame(c, p, t) {
-    const s = p.size, a = p.alpha, w = Math.sin(t * 6 + p.phase * 4) * s * 0.35;
-    const g = c.createRadialGradient(0, 0, 0, 0, 0, s * 2.4);
-    g.addColorStop(0, "rgba(245,130,30,0.35)"); g.addColorStop(1, "rgba(245,130,30,0)");
-    c.fillStyle = g; c.beginPath(); c.arc(0, 0, s * 2.4, 0, 6.3); c.fill();
-    const tongue = (k, colour) => {
-      c.fillStyle = colour; c.beginPath(); c.moveTo(w * k, -s * 1.7 * k);
-      c.bezierCurveTo(s * 0.1 * k, -s * 0.8 * k, s * 0.95 * k, -s * 0.35 * k, s * 0.7 * k, s * 0.45 * k);
-      c.bezierCurveTo(s * 0.55 * k, s * 1.05 * k, -s * 0.6 * k, s * 1.05 * k, -s * 0.7 * k, s * 0.35 * k);
-      c.bezierCurveTo(-s * 0.75 * k, -s * 0.05 * k, -s * 0.42 * k, -s * 0.2 * k, -s * 0.38 * k, -s * 0.62 * k);
-      c.bezierCurveTo(-s * 0.12 * k, -s * 0.45 * k, -s * 0.2 * k, -s * 1.1 * k, w * k, -s * 1.7 * k); c.fill();
-    };
-    c.globalAlpha = a; tongue(1, p.colour); c.translate(0, s * 0.28); tongue(0.55, "#ffd257");
+  function ash(c, s, col) {
+    c.fillStyle = col; c.beginPath(); const n = 7;
+    for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, q = s * rand(0.45, 1.05); c.lineTo(Math.cos(a) * q, Math.sin(a) * q * 0.6); }
+    c.closePath(); c.fill();
   }
-  function crepe(c, p, t) { c.scale(Math.cos(t * 2.4 + p.phase * 5), 1); c.fillRect(-p.size * 0.22, -p.size * 0.6, p.size * 0.44, p.size * 1.2); }
-  function grain(c, p) { c.beginPath(); c.ellipse(0, 0, p.size * 0.45, p.size, 0, 0, 6.3); c.fill(); }
+  // Torn crepe paper with a soft fold
+  function paper(c, s, col) {
+    const w = s * rand(0.35, 0.6), q = () => rand(-0.08, 0.08) * s;
+    c.beginPath(); c.moveTo(-w + q(), -s + q()); c.quadraticCurveTo(q() * 3, -s * 0.9, w + q(), -s + q()); c.quadraticCurveTo(w + s * 0.18, 0, w + q(), s + q()); c.lineTo(-w + q(), s + q()); c.quadraticCurveTo(-w + s * 0.18, 0, -w, -s); c.closePath();
+    c.fillStyle = col; c.fill(); const g = c.createLinearGradient(-w, 0, w, 0);
+    g.addColorStop(0, "rgba(0,0,0,0.25)"); g.addColorStop(0.45, "rgba(255,255,255,0.22)"); g.addColorStop(1, "rgba(0,0,0,0.12)"); c.fillStyle = g; c.fill();
+  }
 
-  let raf = 0, cv, cx, w, h, parts, kind;
-  function make(k, any) {
-    return { k, x: rand(0, w), y: any ? rand(0, h) : kind.dir > 0 ? -70 : h + 40, size: rand(...k.size), v: rand(...kind.v), phase: rand(0, 6.3), rate: rand(0.3, 0.9), rot: kind.spin ? rand(0, 6.3) : 0, vr: rand(-kind.spin, kind.spin), alpha: k === KINDS.palms ? rand(0.35, 0.7) : rand(0.55, 0.95), colour: pick(k.colours) };
+  // Draw a shape once onto its own small picture. Near ones are softened by drawing it, then scaling through a tiny copy.
+  function sprite(kind, z, ratio) {
+    const s = kind.size[0] + (kind.size[1] - kind.size[0]) * z, soft = kind.draw !== light && z > 0.82 ? 1 : 0;
+    const half = Math.ceil(s * 1.25 + 4), px = Math.ceil(half * 2 * ratio);
+    let cv = Object.assign(document.createElement("canvas"), { width: px, height: px }), c = cv.getContext("2d");
+    c.scale(ratio, ratio); c.translate(half, half); kind.draw(c, s, pick(kind.colours));
+    if (soft) {
+      const m = Math.max(6, Math.ceil(px * 0.42)), a = Object.assign(document.createElement("canvas"), { width: m, height: m }), b = Object.assign(document.createElement("canvas"), { width: px, height: px });
+      const ac = a.getContext("2d"), bc = b.getContext("2d"); ac.imageSmoothingQuality = bc.imageSmoothingQuality = "high";
+      ac.drawImage(cv, 0, 0, m, m); bc.globalAlpha = 0.4;
+      [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].forEach(([x, y]) => bc.drawImage(a, x * ratio, y * ratio, px, px)); cv = b;
+    }
+    return { cv, half };
+  }
+
+  let raf = 0, cv, cx, w, h, parts, kind, pool, ratio;
+  function make(any) {
+    const z = Math.pow(Math.random(), 2.1), p = { z, x: rand(0, w), y: any ? rand(0, h) : kind.dir > 0 ? -kind.size[1] * 1.3 : h + kind.size[1] * 1.3, v: kind.v[0] + (kind.v[1] - kind.v[0]) * z * rand(0.8, 1.2), phase: rand(0, 6.3), rate: rand(0.35, 1), rot: rand(0, 6.3), vr: rand(-1, 1) * (kind.spin || 0), alpha: rand(0.55, 0.95) * (z > 0.82 ? 0.6 : 1) };
+    if (kind.ember) return Object.assign(p, { size: kind.size[0] + (kind.size[1] - kind.size[0]) * z, colour: pick(kind.colours), life: rand(0.35, 1) });
+    p.s = pool.reduce((a, b) => (Math.abs(b.z - z) + Math.random() * 0.09 < Math.abs(a.z - z) + Math.random() * 0.09 ? b : a)); return p;
   }
   function fit() {
-    const r = Math.min(devicePixelRatio || 1, 2); w = innerWidth; h = innerHeight;
-    cv.width = w * r; cv.height = h * r; cx.setTransform(r, 0, 0, r, 0, 0);
-    const f = Math.min(1.3, Math.max(0.35, (w * h) / 1e6));
-    parts = Array.from({ length: Math.round(kind.per * f) }, () => make(kind, true));
-    if (kind.extra) parts.push(...Array.from({ length: Math.round(kind.extra.per * f) }, () => make(kind.extra, true)));
+    ratio = Math.min(devicePixelRatio || 1, 2); w = innerWidth; h = innerHeight;
+    cv.width = w * ratio; cv.height = h * ratio;
+    parts = Array.from({ length: Math.round(kind.per * Math.min(1.3, Math.max(0.4, (w * h) / 1e6))) }, () => make(true));
   }
-  function stop() { cancelAnimationFrame(raf); raf = 0; if (cx) cx.clearRect(0, 0, w, h); }
+  // Pentecost: sparks blown up off a fire. Each one streaks along its own path and burns out on the way.
+  function ember(p, dt, t) {
+    const vx = Math.sin(p.phase + p.y * 0.012) * kind.sway * (0.4 + p.z), vy = -p.v, up = 1 - p.y / h;
+    p.x += vx * dt; const fade = Math.max(0, 1 - up / p.life) * (0.7 + 0.3 * Math.sin(t * 9 + p.phase * 7)); if (up > p.life) return true;
+    const L = 0.05 + p.z * 0.05;
+    cx.globalCompositeOperation = "source-over"; cx.lineCap = "round"; cx.globalAlpha = 0.16 * fade; cx.strokeStyle = p.colour; cx.lineWidth = p.size * 5;
+    cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x - vx * L, p.y - vy * L); cx.stroke();
+    cx.globalAlpha = 0.95 * fade; cx.lineWidth = p.size; cx.stroke();
+    return false;
+  }
+  function stop() { cancelAnimationFrame(raf); raf = 0; if (cx) { cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); } }
   function start(name) {
     stop(); kind = KINDS[name];
     if (!kind || matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
-    cv = document.getElementById("effects"); cx = cv.getContext("2d"); fit(); onresize = fit;
+    cv = document.getElementById("effects"); cx = cv.getContext("2d"); ratio = Math.min(devicePixelRatio || 1, 2);
+    pool = kind.ember ? [] : Array.from({ length: 26 }, (_, i) => { const z = Math.pow(i / 25, 1.6); return Object.assign(sprite(kind, z, ratio), { z }); });
+    fit(); onresize = fit;
     let last = performance.now();
     (function tick(now) {
-      raf = requestAnimationFrame(tick);
-      const dt = Math.min(((now || last) - last) / 1000, 0.05), t = (now || last) / 1000; last = now || last;
-      cx.clearRect(0, 0, w, h);
+      raf = requestAnimationFrame(tick); now = now || last;
+      const dt = Math.min((now - last) / 1000, 0.05), t = now / 1000; last = now;
+      cx.setTransform(ratio, 0, 0, ratio, 0, 0); cx.globalCompositeOperation = "source-over"; cx.clearRect(0, 0, w, h);
       parts.forEach((p, i) => {
-        p.y += p.v * dt * kind.dir; p.phase += p.rate * dt; p.x += Math.sin(p.phase) * kind.sway * dt; p.rot += p.vr * dt;
-        if (p.y > h + 75 || p.y < -75 || p.x < -80 || p.x > w + 80) p = parts[i] = make(p.k, false);
-        cx.save(); cx.translate(p.x, p.y); cx.rotate(p.rot); cx.globalAlpha = p.alpha; cx.fillStyle = cx.strokeStyle = p.colour; p.k.draw(cx, p, t); cx.restore();
+        p.y += p.v * dt * kind.dir; const out = kind.size[1] * 1.4 + 8;
+        if (p.y > h + out || p.y < -out || p.x < -out - 40 || p.x > w + out + 40) { parts[i] = make(false); return; }
+        if (kind.ember) { if (ember(p, dt, t)) parts[i] = make(false); return; }
+        p.phase += p.rate * dt; const lean = Math.sin(p.phase); p.x += lean * kind.sway * (0.35 + p.z) * dt; p.rot += p.vr * dt;
+        cx.setTransform(ratio, 0, 0, ratio, p.x * ratio, p.y * ratio); cx.rotate(p.rot + (kind.spin ? lean * 0.35 : 0));
+        if (kind.tumble) cx.scale(1, 0.25 + 0.75 * Math.abs(Math.cos(p.phase * 2.3)));
+        cx.globalAlpha = p.alpha * (kind.pulse ? 0.7 + 0.3 * Math.sin(t * 1.1 + p.phase * 4) : 1);
+        cx.drawImage(p.s.cv, -p.s.half, -p.s.half, p.s.half * 2, p.s.half * 2);
       });
     })();
     return true;
